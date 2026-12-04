@@ -1,47 +1,43 @@
-# TeamWin Recovery Project device tree for vivo Y73s (PD2031 k6853v1_64_6360)
+# OrangeFox Recovery 设备树 — vivo Y73s (PD2031 / k6853v1_64_6360)
 ![vivo Y73s](https://i.postimg.cc/MGZdvGQr/image.png "vivo Y73s")
 
+基于 OrangeFox R12.0（fox_12.1），给 vivo Y73s 用的非官方 recovery。解密、挂载、触屏、MTP 都能用，主题是 R12.0 原生 1080×2400 的 Fox White / Fox Dark，字体是鸿蒙 HarmonyOS Sans SC。
 
-| Feature                 | Specification                                                        |
+| 项目 | 参数 |
 | :---------------------- | :--------------------------------------------------------------------|
-| CPU                     | Octa-core (2x 2.0 GHz Cortex-A76 & 6x 2.0 GHz Cortex-A55)            |
-| Chipset                 | MediaTek Dimensity 720 (MT6853) 7nm                                  |
-| GPU                     | Mali-G57 MC3                                                         |
-| Memory                  | 6 GB / 8 GB                                                          |
-| Shipped Android Version | Android 10, Funtouch OS 10.5                                         |
-| Storage                 | 128 GB / 256 GB                                                      |
-| Battery                 | 4100 mAh (non-removable)                                             |
-| Display                 | 1080x2400, 6.44", 409 PPI                                            |
-| Rear Camera             | 48 MP, LED flash                                                     |
-| Front Camera            | 16 MP                                                                |
-| Release Date            | Oct. 10, 2020                                                        |
+| 处理器 | 八核（2x 2.0 GHz Cortex-A76 & 6x 2.0 GHz Cortex-A55） |
+| 芯片 | 联发科天玑 720（MT6853）7nm |
+| GPU | Mali-G57 MC3 |
+| 内存 | 6 GB / 8 GB |
+| 出厂系统 | Android 10，Funtouch OS 10.5 |
+| 存储 | 128 GB / 256 GB |
+| 电池 | 4100 mAh（不可拆卸） |
+| 屏幕 | 1080x2400，6.44 英寸，409 PPI |
+| 后置摄像头 | 4800 万像素，LED 闪光灯 |
+| 前置摄像头 | 1600 万像素 |
+| 发布日期 | 2020 年 10 月 10 日 |
 
-## Compatible Devices
+## 适用设备
 
 - vivo Y73s
 
-- **Codename**: PD2031
-- **Platform**: MediaTek MT6853 (Dimensity 720)
-- **Android Version**: 10
-- **Partition Layout**: System-as-root, non-A/B, Dynamic Partitions (super)
-- **Encryption**: FBE (File-Based Encryption) with wrappedkey, aes-256-xts
+- **代号**：PD2031
+- **平台**：联发科 MT6853（天玑 720）
+- **安卓版本**：10
+- **分区结构**：System-as-root，非 A/B，动态分区（super）
+- **加密**：FBE（文件级加密），wrappedkey，aes-256-xts
 
-## Compatible Recovery builds
+## 适用 Recovery
 
-- TeamWin Recovery Project (branch twrp-12.1)
-- OrangeFox Recovery (branch fox_12.1)
-
-## Notice!
-
-You may find it will take a **loooooong** time to boot into recovery and that is normal.    
-Because in order to decrypt your data, I have to know your Android Security Patch level and it seems that the only way to get that is to search all over the super partition.   
-
-If you don't want to wait for a long time, you can delete /recovery/root/system/bin/auto_patchlevel.sh and that will make you get into recovery faster for sure. BUT once your system's security patch level changed, you'll need to change the date in BoardConfig.mk, build the whole recovery again and then flash it back to your phone.
+- TeamWin Recovery Project（分支 twrp-12.1）
+- OrangeFox Recovery（分支 fox_12.1，R12.0）
 
 ## 注意！
 
-你可能会发现启动到recovery需要的时间有点长，这很正常。为了解密你的数据，我必须知道你的Android安全补丁级别，而且貌似唯一的方法就是在整个super分区中搜索。   
-如果你不想等待很长时间，你可以把/recovery/root/system/bin/auto_patchlevel.sh给删了，这肯定会让你更快地进rec。但是，一旦系统的Android安全补丁变了，就要在BoardConfig.mk中更改日期，再次构建整个recovery镜像，然后将其刷回你的手机。
+你可能会发现启动到 recovery 需要的时间有点长，这很正常。为了解密你的数据，我必须知道你的 Android 安全补丁级别，而且貌似唯一的方法就是在整个 super 分区中搜索。
+如果你不想等待很长时间，你可以把 `/recovery/root/system/bin/auto_patchlevel.sh` 给删了，这肯定会让你更快地进 rec。但是，一旦系统的 Android 安全补丁变了，就要在 BoardConfig.mk 中更改日期，再次构建整个 recovery 镜像，然后将其刷回你的手机。
+
+**不要跳过补丁检测。** 未来的构建不要删 auto_patchlevel.sh，也不要跳过它的检测逻辑，否则 TEE 拿到的补丁级别不对，解密会失败。
 
 ## 已解决项目
 
@@ -54,8 +50,8 @@ If you don't want to wait for a long time, you can delete /recovery/root/system/
 
 <img src="https://raw.githubusercontent.com/4accccc/randomstuffs/refs/heads/main/MainPage.png" width="15%" alt="主页"><img src="https://raw.githubusercontent.com/4accccc/randomstuffs/refs/heads/main/Decrypted_Data.png" width="15%" alt="解密Data示例">
 
-## Bugs   
-   
+## 已知问题
+
 ### 已解决：
 * ~进入adb sideload后无法点击取消按钮退出。~
 
@@ -67,7 +63,7 @@ If you don't want to wait for a long time, you can delete /recovery/root/system/
 
 * 有的时候在文件管理内无法修改用户数据内某些文件的文件名(mv命令报错)，多次尝试改名会触发一次软重启，然后提示需要输入锁屏密码解密data(即使没有锁屏密码)，不输入密码直接去查看用户数据仍是解密的。再次尝试修改用户数据内文件名成功。
 
-解决方案: 同上。 
+解决方案: 同上。
 
 * ~可以提取boot分区，但是magisk安装报错无法unpack boot，原因未知。~
 
@@ -77,49 +73,61 @@ If you don't want to wait for a long time, you can delete /recovery/root/system/
 
 解决方案: 去掉安装为系统应用的勾。
 
-### 更多请查看[DEVELOPMENT_LOG.md](https://github.com/4accccc/android_device_vivo_pd2031/blob/twrp-12.1/DEVELOPMENT_LOG.md)
+### 更多请查看[DEVELOPMENT_LOG.md](https://github.com/ovo-6767/android_device_vivo_pd2031/blob/twrp-12.1/DEVELOPMENT_LOG.md)
 
 ## 如何构建？
-最好科学上网。如果有哪步运行出错了别开issue问我，烦人。问AI就行了   
-先安装依赖
+最好科学上网。如果有哪步运行出错了别开 issue 问我，烦人。问 AI 就行了。
+
+先安装依赖（Ubuntu 24.04；注意不要装 `libncurses5`，24.04 里没有这个包，用 `libncurses-dev`）：
 ~~~
-sudo apt install bc bison build-essential ccache curl flex g++-multilib gcc-multilib git gnupg gperf imagemagick lib32ncurses5-dev lib32readline-dev lib32z1-dev liblz4-tool libncurses5 libncurses5-dev libsdl1.2-dev libssl-dev libxml2 libxml2-utils lzop pngcrush rsync schedtool squashfs-tools xsltproc zip zlib1g-dev git
+sudo apt install bc bison build-essential ccache curl flex g++-multilib gcc-multilib git gnupg gperf imagemagick lib32ncurses-dev lib32readline-dev lib32z1-dev liblz4-tool libncurses-dev libsdl1.2-dev libssl-dev libxml2 libxml2-utils lzop pngcrush rsync schedtool squashfs-tools xsltproc zip zlib1g-dev
 ~~~
 
-[然后跟着这个教程装repo](https://mirrors.tuna.tsinghua.edu.cn/help/git-repo/)，repo装好了过后，在你的用户目录   
-
+[然后跟着这个教程装 repo](https://mirrors.tuna.tsinghua.edu.cn/help/git-repo/)，repo 装好了过后，在你的用户目录同步 OrangeFox 源码。**不要用 `repo init -b fox_12.1`，`fox_12.1` 分支已经从官方 manifest.git 里删了，init 会失败；要用官方的 `orangefox_sync.sh --branch 12.1`：**
 ~~~
-mkdir twrp
-cd twrp
+git clone https://gitlab.com/OrangeFox/sync.git
+cd sync
+./orangefox_sync.sh --branch 12.1 --path ~/OrangeFox/fox_12.1
+cd ~/OrangeFox/fox_12.1
+~~~
+同步完进源码目录，至少留 45 GB 空闲磁盘。**注意：`--path` 必须给绝对路径，不给会报错。**
+~~~
 export ALLOW_MISSING_DEPENDENCIES=true
-repo init -u https://github.com/minimal-manifest-twrp/platform_manifest_twrp_aosp.git -b twrp-12.1
-repo sync -j$(nproc)   # $(nproc)是最大线程，你也可以改小点比如4,2啥的
 mkdir -p device/vivo
 cd device/vivo
 git clone https://github.com/ovo-6767/android_device_vivo_pd2031.git k6853v1_64_6360
 cd ../..
-python3 device/vivo/k6853v1_64_6360/patches/apply-patches.sh
-# 一定要执行！不然build出来的twrp无法解密分区！
+~~~
+打补丁（system/vold 解密补丁 + bootable/recovery 补丁，一定要执行，不然编出来的 recovery 无法解密 data）：
+~~~
+bash device/vivo/k6853v1_64_6360/patches/apply-patches.sh
+~~~
+如果补丁合并不上，请手动跟着 patch 文件改源码，很简单。由于 vold 解密部分修改过多，为了方便，你可以把整个 system/vold 里面的东西换成[这里面的](https://github.com/4accccc/android_system_vold)。
+~~~
 # 再装 Fox 主题和鸿蒙字体（v15 的 1080x2400 主题 + 字体都在仓库的 fox-theme/ 里）：
 bash device/vivo/k6853v1_64_6360/fox-theme/apply_theme.sh
 # 这个脚本会把主题解压到 bootable/recovery/gui/theme/，装好字体和 zh_CN/zh_TW，
 # 删掉旧 wqy 字体，并应用补丁 0011。不跑它，编出来的就是原版 hdpi 主题。
 ~~~
-如果patches不能合并，请手动跟着patch文件改源码，很简单。由于vold解密部分修改过多，为了方便，你可以把整个system/vold里面的东西换成[这里面的](https://github.com/4accccc/android_system_vold)。
+开始编译：
 ~~~
 source build/envsetup.sh
 lunch omni_k6853v1_64_6360-eng
 mka recoveryimage
-python3 device/vivo/k6853v1_64_6360/make_hybrid.py
-# 一定要运行！vivo会验证avb footer数据，校验不过tee会返回一个错误的patchlevel(20300101)，无法解密data。
-# 这个脚本能用vivo原厂avb footer数据和你构建出的twrp结合生出来一个杂交镜像骗过校验。
 ~~~
+编完先别急着刷，先做 hybrid 镜像（一定要运行！vivo 会验证 AVB footer 数据，校验不过 TEE 会返回一个错误的 patchlevel（20300101），无法解密 data。这个脚本能用 vivo 原厂 AVB footer 数据和你构建出的 recovery 结合生出来一个杂交镜像骗过校验）。**注意：这个脚本是原地覆盖输入文件，一定要先复制一份再跑，不要直接对构建产物跑，不然原版镜像就没了：**
+~~~
+cd out/target/product/k6853v1_64_6360/
+cp OrangeFox-R12.0-Unofficial-k6853v1.img OrangeFox-R12.0-Unofficial-k6853v1-hybrid.img
+python3 ../../../../device/vivo/k6853v1_64_6360/make_hybrid_fox.py OrangeFox-R12.0-Unofficial-k6853v1-hybrid.img
+~~~
+产物在 `out/target/product/k6853v1_64_6360/`：`OrangeFox-R12.0-Unofficial-k6853v1.img`（原版）、`OrangeFox-R12.0-Unofficial-k6853v1-hybrid.img`（hybrid 版）、`OrangeFox-R12.0-Unofficial-k6853v1.zip`（卡刷包）。**先 `fastboot boot` 试启动 hybrid 镜像，确认能解密、触屏、挂载都正常，再考虑刷入，千万不要直接 `fastboot flash`。**
 
-## Credits
-* [4accccc](https://github.com/4accccc) 设备提供，debug以及手写部分debug代码。
-* [twrpdtgen](https://github.com/twrpdtgen/twrpdtgen) 设备树生成器，但是生成出来的设备树编译出来的rec啥都干不了。
-* [vivo-4.x-kernel-autopatch](https://github.com/4accccc/vivo-4.x-kernel-autopatch) 修补kernel文件，破除mount限制。
-* [Claude Code](https://github.com/anthropics/claude-code) 提供make_hybrid.py，辅助重写Keymaster.cpp等解密相关的文件。
+## 致谢
+* [4accccc](https://github.com/4accccc) 设备提供，debug 以及手写部分 debug 代码。
+* [twrpdtgen](https://github.com/twrpdtgen/twrpdtgen) 设备树生成器，但是生成出来的设备树编译出来的 rec 啥都干不了。
+* [vivo-4.x-kernel-autopatch](https://github.com/4accccc/vivo-4.x-kernel-autopatch) 修补 kernel 文件，破除 mount 限制。
+* [Claude Code](https://github.com/anthropics/claude-code) 提供 make_hybrid.py，辅助重写 Keymaster.cpp 等解密相关的文件。
 * [platform_manifest_twrp_aosp](https://github.com/minimal-manifest-twrp/platform_manifest_twrp_aosp) Minimal manifest for building TWRP for devices shipped with Android 10+.
-* [android_system_vold](https://github.com/4accccc/android_system_vold) 修改完成的system_vold，如果patches应用失败可以到这里把最新commit更改的文件全部丢到/system/vold里。
+* [android_system_vold](https://github.com/4accccc/android_system_vold) 修改完成的 system_vold，如果补丁应用失败可以到这里把最新 commit 更改的文件全部丢到 /system/vold 里。
 * [Android 10 system_vold](https://android.googlesource.com/platform/system/vold/+/refs/tags/android-10.0.0_r47) 对重写解密相关文件，理解原理十分有帮助。
