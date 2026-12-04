@@ -1,0 +1,100 @@
+diff --git a/gui/action.cpp b/gui/action.cpp
+index 293dd164a..fb3514bb9 100755
+--- a/gui/action.cpp
++++ b/gui/action.cpp
+@@ -973,6 +973,9 @@ int GUIAction::mount(std::string arg)
+     }
+   else if (!simulate)
+     {
++      // v9: explicit user mount request -- clear the mount-failed flag so
++      // a partition that failed to mount earlier can be retried.
++      PartitionManager.Clear_Mount_Failed_By_Path(arg);
+       PartitionManager.Mount_By_Path(arg, true);
+       PartitionManager.Add_MTP_Storage(arg);
+     }
+diff --git a/install/set_metadata.cpp b/install/set_metadata.cpp
+index 125a4ca64..d15b90fb9 100644
+--- a/install/set_metadata.cpp
++++ b/install/set_metadata.cpp
+@@ -77,7 +77,7 @@ int tw_set_default_metadata(const char* filename) {
+ 
+ 	if (android::base::GetProperty("ro.orangefox.substitute_permissions", "") == "1") {
+ 		if (strstr(filename, "/sdcard/Fox") || strstr(filename, "/data/media/0/Fox") || strstr(filename, "recovery/Fox")
+-		|| strstr(filename, "/persist/Fox") || strstr(filename, "/Fox/BACKUPS")) {
++		|| strstr(filename, "/mnt/vendor/persist/Fox") || strstr(filename, "/persist/Fox") || strstr(filename, "/Fox/BACKUPS")) {
+ 			selinux_context_needs_substitution = true;
+ 		}
+ 	}
+diff --git a/partitions.hpp b/partitions.hpp
+index ea1f80b03..3a93a27ec 100644
+--- a/partitions.hpp
++++ b/partitions.hpp
+@@ -144,6 +144,8 @@ public:
+ 	bool Is_File_System_Writable();                                           // Checks if the root directory of the file system can be written to
+ 	bool Mount(bool Display_Error);                                           // Mounts the partition if it is not mounted
+ 	bool UnMount(bool Display_Error, int flags = 0);                          // Unmounts the partition if it is mounted
++	void Clear_Mount_Failed(void);                                            // Clears the mount-failed flag so an explicit user mount can retry
++	bool Has_Mount_Failed(void);                                              // True if a mount attempt already failed this session
+ 	bool ReMount(bool Display_Error);                                         // Remounts the partition
+ 	bool ReMount_RW(bool Display_Error);                                      // Remounts the partition with read/write access
+ 	bool Bind_Mount(bool Display_Error);                                      // Bind mount partition if symlink mountpoint is populated
+@@ -304,6 +306,7 @@ private:
+ 	bool Ignore_Blkid;                                                        // Ignore blkid results due to superblocks lying to us on certain devices / partitions
+ 	bool Can_Flash_Img;                                                       // Indicates if this partition can have images flashed to it via the GUI
+ 	bool Mount_Read_Only;                                                     // Only mount this partition as read-only
++	bool Mount_Failed;                                                        // A mount attempt already failed this session; skip further mount(2) tries until cleared
+ 	bool Is_Adopted_Storage;                                                  // Indicates that this partition is for adopted storage (android_expand)
+ 	bool SlotSelect;                                                          // Partition has A/B slots
+ 	TWExclude backup_exclusions;                                              // Exclusions for file based backups
+@@ -352,6 +355,7 @@ public:
+ 	void Output_Partition(TWPartition* Part);                                 // Outputs partition details to the log
+ 	int Mount_By_Path(string Path, bool Display_Error);                       // Mounts partition based on path (e.g. /system)
+ 	int UnMount_By_Path(string Path, bool Display_Error, int flags = 0);      // Unmounts partition based on path
++	void Clear_Mount_Failed_By_Path(string Path);                             // Clears the mount-failed flag so an explicit user mount can retry
+ 	int Is_Mounted_By_Path(string Path);                                      // Checks if partition is mounted based on path
+ 	int Mount_Current_Storage(bool Display_Error);                            // Mounts the current storage location
+ 	int Mount_Settings_Storage(bool Display_Error);                           // Mounts the settings file storage location (usually internal)
+diff --git a/twrp-functions.hpp b/twrp-functions.hpp
+index e8f2fc295..9cad9b240 100755
+--- a/twrp-functions.hpp
++++ b/twrp-functions.hpp
+@@ -41,7 +41,7 @@ using namespace std;
+ 
+ #define CACHE_LOGS_DIR "/cache/"	// For devices with a dedicated cache partition
+ #define DATA_LOGS_DIR "/data/"		// For devices that do not have a dedicated cache partition
+-#define PERSIST_LOGS_DIR "/persist/"	// For devices with neither cache or dedicated data partition
++#define PERSIST_LOGS_DIR "/mnt/vendor/persist/"	// For devices with neither cache or dedicated data partition
+ 
+ typedef enum
+ {
+diff --git a/variables.h b/variables.h
+index 75f67683d..0b76e9814 100644
+--- a/variables.h
++++ b/variables.h
+@@ -52,7 +52,7 @@
+ #define OF_STORAGE_PATH             "/sdcard/Fox"
+ #define TW_STORAGE_PATH             "/data/recovery"
+ #define TW_SETTINGS_FILE	    ".foxs"
+-#define PERSIST_SETTINGS_FILE       "/persist/.foxs"
++#define PERSIST_SETTINGS_FILE       "/mnt/vendor/persist/.foxs"
+ 
+ // *** OrangeFox - Variables ** //
+ #include <stdio.h>
+@@ -88,7 +88,7 @@ static const std::string FFiles_dir = "/FFiles";
+ static const std::string Fox_tmp_dir = Fox_Tmp + "/orangefox";
+ static const std::string Fox_ramdisk_dir = Fox_tmp_dir + "/ramdisk"; 
+ static const std::string Fox_ramdisk_sbin_dir = Fox_ramdisk_dir + "/sbin"; 
+-static const std::string epoch_drift_file = "/persist/.fox_epoch_drift.cfg"; // to cater for any saved epoch_drifts
++static const std::string epoch_drift_file = "/mnt/vendor/persist/.fox_epoch_drift.cfg"; // to cater for any saved epoch_drifts
+ static const std::string Fox_OTA_info = "/orangefox.info";
+ static std::string Fox_Current_Device = "default";
+ static const std::string orangefox_cfg = "/etc/orangefox.cfg";
+@@ -115,7 +115,7 @@ static int Fox_Current_ROM_IsMIUI = 0; // is the currently installed ROM a MIUI
+ #define FOX_MAGISK_UNINSTALLER 		"uninstall.zip"
+ 
+ #define FOX_THEME_VERSION 		"2.0"
+-#define FOX_PASS_IN_PERSIST 		"/persist/.fsec"
++#define FOX_PASS_IN_PERSIST 		"/mnt/vendor/persist/.fsec"
+ #define FOX_PRE_ROM_FLASH_SCRIPT  	"/system/bin/pre_rom_flash.sh"
+ #define FOX_POST_ROM_FLASH_SCRIPT 	"/system/bin/post_rom_flash.sh"
+ #define FOX_BEFORE_REBOOT_SCRIPT 	"/system/bin/beforereboot.sh"
