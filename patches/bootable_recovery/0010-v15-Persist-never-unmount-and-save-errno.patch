@@ -1,0 +1,38 @@
+diff --git a/partition.cpp b/partition.cpp
+--- a/partition.cpp
++++ b/partition.cpp
+@@ -1819,6 +1819,12 @@
+ 		if (never_unmount_system == 1 && Mount_Point == PartitionManager.Get_Android_Root_Path())
+ 			return true; // Never unmount system if you're not supposed to unmount it
+ 
++		// v15 (P1): persist is mounted by init at boot and held busy by the
++		// Trustonic MobiCore TEE (mcRegistry); it can never be unmounted
++		// while recovery runs. Refuse silently (it is meant to stay mounted).
++		if (Mount_Point == "/mnt/vendor/persist")
++			return true;
++
+ 		if (Is_Storage && MTP_Storage_ID > 0)
+ 			PartitionManager.Remove_MTP_Storage(MTP_Storage_ID);
+ 
+@@ -1826,6 +1832,9 @@
+ 			umount2(Symlink_Mount_Point.c_str(), flags);
+ 
+ 		umount2(Mount_Point.c_str(), flags);
++		// v15 (P2): save errno before Is_Mounted() clobbers it (it reads
++		// mount state, which may overwrite errno).
++		int umount_errno = errno;
+ 		if (Is_Mounted()) {
+ 			if (Mount_Point == "/data" || Mount_Point == "/sdcard" || Mount_Point == "/data/media/0") {
+ 				LOGINFO("DEBUG: attempting again to unmount '%s'\n", Mount_Point.c_str());
+@@ -1835,9 +1844,9 @@
+ 					return true;
+ 			}
+ 			if (Display_Error)
+-				gui_msg(Msg(msg::kError, "fail_unmount=Failed to unmount '{1}' ({2})")(Mount_Point)(strerror(errno)));
++				gui_msg(Msg(msg::kError, "fail_unmount=Failed to unmount '{1}' ({2})")(Mount_Point)(strerror(umount_errno)));
+ 			else
+-				LOGINFO("Unable to unmount '%s' (%s)\n", Mount_Point.c_str(), strerror(errno));
++				LOGINFO("Unable to unmount '%s' (%s)\n", Mount_Point.c_str(), strerror(umount_errno));
+ 			return false;
+ 		} else {
+ 			// Unmounted cleanly; a later mount may try again.

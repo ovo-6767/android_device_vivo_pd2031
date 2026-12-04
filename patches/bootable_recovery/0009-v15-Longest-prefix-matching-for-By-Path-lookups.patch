@@ -1,0 +1,155 @@
+diff --git a/partitionmanager.cpp b/partitionmanager.cpp
+--- a/partitionmanager.cpp
++++ b/partitionmanager.cpp
+@@ -947,12 +947,13 @@
+       		return false;
+   	#endif
+ 
+-	// v14 (A9/A10): also match the exact Path. Get_Root_Path truncates
+-	// multi-level mount points ("/mnt/vendor/persist" -> "/mnt"),
+-	// so the persist partition was never found here.
++	// v15 (P0): longest-prefix match via Find_Partition_By_Path.
++	// Get_Root_Path truncates multi-level mount points and file paths
++	// under them, so the old exact/truncated match missed persist.
++	TWPartition* Part = Find_Partition_By_Path(Path);
+ 	// Iterate through all partitions
+ 	for (iter = Partitions.begin(); iter != Partitions.end(); iter++) {
+-		if ((*iter)->Mount_Point == Path || (*iter)->Mount_Point == Local_Path || (!(*iter)->Symlink_Mount_Point.empty() && ((*iter)->Symlink_Mount_Point == Path || (*iter)->Symlink_Mount_Point == Local_Path))) {
++		if (*iter == Part) {
+ 			ret = (*iter)->Mount(Display_Error);
+ 			found = true;
+ 		} else if ((*iter)->Is_SubPartition && (*iter)->SubPartition_Of == Local_Path) {
+@@ -973,17 +974,16 @@
+ void TWPartitionManager::Clear_Mount_Failed_By_Path(string Path) {
+ 	// v9: explicit user mount request -- clear the mount-failed flag so
+ 	// the mount can be retried (used by GUIAction::mount).
+-	std::vector<TWPartition*>::iterator iter;
++	// v15 (P0): use Find_Partition_By_Path (longest-prefix match) so
++	// file paths under multi-level mount points are found too.
+ 	string Local_Path = TWFunc::Get_Root_Path(Path);
+ 
+ 	if (Local_Path == "/tmp" || Local_Path == "/")
+ 		return;
+ 
+-	for (iter = Partitions.begin(); iter != Partitions.end(); iter++) {
+-		if ((*iter)->Mount_Point == Local_Path || (!(*iter)->Symlink_Mount_Point.empty() && (*iter)->Symlink_Mount_Point == Local_Path)) {
+-			(*iter)->Clear_Mount_Failed();
+-		}
+-	}
++	TWPartition* Part = Find_Partition_By_Path(Path);
++	if (Part)
++		Part->Clear_Mount_Failed();
+ }
+ 
+ int TWPartitionManager::UnMount_By_Path(string Path, bool Display_Error, int flags) {
+@@ -997,10 +997,12 @@
+       		return false;
+   	#endif
+ 
+-	// v14 (A9/A10): also match the exact Path (see Mount_By_Path).
++	// v15 (P0): longest-prefix match via Find_Partition_By_Path
++	// (see Mount_By_Path).
++	TWPartition* Part = Find_Partition_By_Path(Path);
+ 	// Iterate through all partitions
+ 	for (iter = Partitions.begin(); iter != Partitions.end(); iter++) {
+-		if ((*iter)->Mount_Point == Path || (*iter)->Mount_Point == Local_Path || (!(*iter)->Symlink_Mount_Point.empty() && ((*iter)->Symlink_Mount_Point == Path || (*iter)->Symlink_Mount_Point == Local_Path))) {
++		if (*iter == Part) {
+ 			ret = (*iter)->UnMount(Display_Error, flags);
+ 			found = true;
+ 		} else if ((*iter)->Is_SubPartition && (*iter)->SubPartition_Of == Local_Path) {
+@@ -1054,12 +1056,38 @@
+ 
+ 	if (Local_Path == "/system")
+ 		Local_Path = Get_Android_Root_Path();
+-	// v14 (A9): try the exact path first. Get_Root_Path truncates
+-	// multi-level mount points ("/mnt/vendor/persist" -> "/mnt"),
+-	// so the persist partition could never be found and the mount
+-	// page spammed "Unable to find partition" on every refresh.
++	// v15 (P0): longest-prefix match. Get_Root_Path truncates multi-level
++	// mount points ("/mnt/vendor/persist" -> "/mnt") and file paths under
++	// them ("/mnt/vendor/persist/.foxs" -> "/mnt"), so neither the v14
++	// exact match nor the truncated match can find them. Match the
++	// partition whose Mount_Point (or Symlink_Mount_Point) is the longest
++	// prefix of Path, with a '/' boundary.
++	TWPartition* best = NULL;
++	size_t best_len = 0;
+ 	for (iter = Partitions.begin(); iter != Partitions.end(); iter++) {
+-		if ((*iter)->Mount_Point == Path || (*iter)->Mount_Point == Local_Path || (!(*iter)->Symlink_Mount_Point.empty() && ((*iter)->Symlink_Mount_Point == Path || (*iter)->Symlink_Mount_Point == Local_Path)))
++		const string& mp = (*iter)->Mount_Point;
++		const string& smp = (*iter)->Symlink_Mount_Point;
++		if (mp == Path || (!smp.empty() && smp == Path))
++			return (*iter);
++		if (!mp.empty() && Path.size() > mp.size() && Path.compare(0, mp.size(), mp) == 0
++			&& Path[mp.size()] == '/' && mp.size() > best_len) {
++			best = (*iter);
++			best_len = mp.size();
++		}
++		if (!smp.empty() && Path.size() > smp.size()
++			&& Path.compare(0, smp.size(), smp) == 0
++			&& Path[smp.size()] == '/' && smp.size() > best_len) {
++			best = (*iter);
++			best_len = smp.size();
++		}
++	}
++	if (best)
++		return best;
++	// Fall back to the old truncated match (legacy callers).
++	for (iter = Partitions.begin(); iter != Partitions.end(); iter++) {
++		if ((*iter)->Mount_Point == Local_Path
++			|| (!(*iter)->Symlink_Mount_Point.empty()
++				&& (*iter)->Symlink_Mount_Point == Local_Path))
+ 			return (*iter);
+ 	}
+ 	return NULL;
+@@ -1803,9 +1831,11 @@
+ 			}
+ 		}
+ 	}
++	// v15 (P0): longest-prefix match via Find_Partition_By_Path.
++	TWPartition* Part = Find_Partition_By_Path(Path);
+ 	// Iterate through all partitions
+ 	for (iter = Partitions.begin(); iter != Partitions.end(); iter++) {
+-		if ((*iter)->Mount_Point == Local_Path || (!(*iter)->Symlink_Mount_Point.empty() && (*iter)->Symlink_Mount_Point == Local_Path)) {
++		if (*iter == Part) {
+ 			// iterate through all partitions since some legacy devices uses other partitions as vendor causes issues while wiping
+ 			(*iter)->Find_Actual_Block_Device();
+ 			for (iter1 = Partitions.begin (); iter1 != Partitions.end (); iter1++)
+@@ -1836,9 +1866,11 @@
+ 	bool found = false;
+ 	string Local_Path = TWFunc::Get_Root_Path(Path);
+ 
++	// v15 (P0): longest-prefix match via Find_Partition_By_Path.
++	TWPartition* Part = Find_Partition_By_Path(Path);
+ 	// Iterate through all partitions
+ 	for (iter = Partitions.begin(); iter != Partitions.end(); iter++) {
+-		if ((*iter)->Mount_Point == Local_Path || (!(*iter)->Symlink_Mount_Point.empty() && (*iter)->Symlink_Mount_Point == Local_Path)) {
++		if (*iter == Part) {
+ 			if (Path == "/and-sec")
+ 				ret = (*iter)->Wipe_AndSec();
+ 			else
+@@ -2063,9 +2095,11 @@
+ 	if (Local_Path == "/tmp" || Local_Path == "/")
+ 		return true;
+ 
++	// v15 (P0): longest-prefix match via Find_Partition_By_Path.
++	TWPartition* Part = Find_Partition_By_Path(Path);
+ 	// Iterate through all partitions
+ 	for (iter = Partitions.begin(); iter != Partitions.end(); iter++) {
+-		if ((*iter)->Mount_Point == Local_Path || (!(*iter)->Symlink_Mount_Point.empty() && (*iter)->Symlink_Mount_Point == Local_Path)) {
++		if (*iter == Part) {
+ 			ret = (*iter)->Repair();
+ 			found = true;
+ 		} else if ((*iter)->Is_SubPartition && (*iter)->SubPartition_Of == Local_Path) {
+@@ -2091,9 +2125,11 @@
+ 	if (Local_Path == "/tmp" || Local_Path == "/")
+ 		return true;
+ 
++	// v15 (P0): longest-prefix match via Find_Partition_By_Path.
++	TWPartition* Part = Find_Partition_By_Path(Path);
+ 	// Iterate through all partitions
+ 	for (iter = Partitions.begin(); iter != Partitions.end(); iter++) {
+-		if ((*iter)->Mount_Point == Local_Path || (!(*iter)->Symlink_Mount_Point.empty() && (*iter)->Symlink_Mount_Point == Local_Path)) {
++		if (*iter == Part) {
+ 			ret = (*iter)->Resize();
+ 			found = true;
+ 		} else if ((*iter)->Is_SubPartition && (*iter)->SubPartition_Of == Local_Path) {
