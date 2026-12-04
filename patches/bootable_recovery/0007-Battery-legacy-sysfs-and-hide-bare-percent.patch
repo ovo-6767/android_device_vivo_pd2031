@@ -1,0 +1,44 @@
+diff --git a/gui/battery.cpp b/gui/battery.cpp
+index 9fca830c0..dba23f7f3 100644
+--- a/gui/battery.cpp
++++ b/gui/battery.cpp
+@@ -139,8 +139,11 @@ int GUIBattery::Render(void)
+ 	else
+ 		gr_color(mColorLow.red, mColorLow.green, mColorLow.blue, mColorLow.alpha);
+ 
++	// When no battery value is available (empty tw_battery), do not render
++	// a bare "%" in the status bar.
++	std::string batteryVal = DataManager::GetStrValue("tw_battery");
+ 	mBatteryPercentStr = mBatteryIcon == 0 ? DataManager::GetStrValue("tw_battery_charge") :
+-											 DataManager::GetStrValue("tw_battery") + "%" ;
++											 (batteryVal.empty() ? std::string("") : batteryVal + "%");
+ 	
+ 	int textW = twrpTruetype::gr_ttf_measureEx(mBatteryPercentStr.c_str(), fontResource);
+ 	
+diff --git a/twrp.cpp b/twrp.cpp
+index 6f9e85852..97c50ab2a 100644
+--- a/twrp.cpp
++++ b/twrp.cpp
+@@ -601,10 +601,18 @@ int main(int argc, char **argv) {
+ 			lastVal = battery_info.capacity;
+ #endif // TW_USE_LEGACY_BATTERY_SERVICES
+ 			// Format the value based on the background updates
+-			value = std::to_string(lastVal);
+-
+-			DataManager::SetValue("tw_battery_charge", value + "%" + charging);
+-			DataManager::SetValue("tw_battery", value);
++			// lastVal is -1 when no valid reading was ever obtained
++			// (e.g. the sysfs capacity node is missing): publish empty
++			// strings so the status bar hides the bare "%" instead of
++			// showing "-1%" or "%".
++			if (lastVal >= 0) {
++				value = std::to_string(lastVal);
++				DataManager::SetValue("tw_battery_charge", value + "%" + charging);
++				DataManager::SetValue("tw_battery", value);
++			} else {
++				DataManager::SetValue("tw_battery_charge", "");
++				DataManager::SetValue("tw_battery", "");
++			}
+ 			DataManager::SetValue("charging_now", (charging == '+') ? "1" : "0");
+ 
+ 			// Check usb_otg status
