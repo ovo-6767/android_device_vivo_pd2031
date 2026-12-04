@@ -6,12 +6,26 @@
 import sys
 import os
 import struct
+import lzma
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 VIVO_AVB_FOOTER = os.path.join(SCRIPT_DIR, "vivo_avb_footer.bin")
+VIVO_AVB_FOOTER_XZ = VIVO_AVB_FOOTER + ".xz"
 TARGET_SIZE = 100663296  # 96 MB recovery 分区大小
 AVB_FOOTER_SIZE = 64
 AVB_MAGIC = b"AVBf"
+
+def ensure_vivo_footer():
+    """The 51MB stock footer is stored xz-compressed in git (it is mostly
+    zeros and compresses to ~9KB); restore the .bin on first use."""
+    if os.path.exists(VIVO_AVB_FOOTER):
+        return True
+    if not os.path.exists(VIVO_AVB_FOOTER_XZ):
+        return False
+    print(f"Decompressing {VIVO_AVB_FOOTER_XZ} ...")
+    with lzma.open(VIVO_AVB_FOOTER_XZ, "rb") as src, open(VIVO_AVB_FOOTER, "wb") as dst:
+        dst.write(src.read())
+    return True
 
 def parse_avb_footer(data):
     """解析 AVB footer，返回 (vbmeta_offset, vbmeta_size)"""
@@ -45,6 +59,7 @@ def main():
         twrp_img = sys.argv[1]
 
     # 检查文件
+    ensure_vivo_footer()
     if not os.path.exists(VIVO_AVB_FOOTER):
         print(f"Error: {VIVO_AVB_FOOTER} not found")
         return 1
