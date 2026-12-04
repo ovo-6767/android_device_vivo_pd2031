@@ -1,0 +1,148 @@
+diff --git a/minuitwrp/include/minuitwrp/truetype.hpp b/minuitwrp/include/minuitwrp/truetype.hpp
+index 72b7620a6..73663e67c 100755
+--- a/minuitwrp/include/minuitwrp/truetype.hpp
++++ b/minuitwrp/include/minuitwrp/truetype.hpp
+@@ -88,8 +88,8 @@ typedef std::map<TrueTypeFontKey, TrueTypeFont*> TrueTypeFontMap;
+ static const uint32_t FNV_prime = 16777619U;
+ static const uint32_t offset_basis = 2166136261U;
+ 
+-#define STRING_CACHE_MAX_ENTRIES 400
+-#define STRING_CACHE_TRUNCATE_ENTRIES 150
++#define STRING_CACHE_MAX_ENTRIES 2000
++#define STRING_CACHE_TRUNCATE_ENTRIES 1500
+ 
+ class twrpTruetype {
+ public:
+diff --git a/minuitwrp/truetype.cpp b/minuitwrp/truetype.cpp
+index d224fbb12..d15b33069 100644
+--- a/minuitwrp/truetype.cpp
++++ b/minuitwrp/truetype.cpp
+@@ -255,8 +255,9 @@ TrueTypeCacheEntry* twrpTruetype::gr_ttf_glyph_cache_get(TrueTypeFont *font, int
+ 
+ int twrpTruetype::gr_ttf_copy_glyph_to_surface(GGLSurface *dest, FT_BitmapGlyph glyph, int offX, int offY, int base) {
+ 	unsigned y;
+-	uint8_t *src_itr = glyph->bitmap.buffer;
+-	uint8_t *dest_itr = dest->data;
++	uint8_t *src_itr;
++	uint8_t *dest_itr;
++	int dest_x, dest_y, src_x, src_y, copy_w, copy_h;
+ 
+ 	if(glyph->bitmap.pixel_mode != FT_PIXEL_MODE_GRAY)
+ 	{
+@@ -264,16 +265,33 @@ int twrpTruetype::gr_ttf_copy_glyph_to_surface(GGLSurface *dest, FT_BitmapGlyph
+ 		return -1;
+ 	}
+ 
+-	dest_itr += (offY + base - glyph->top)*dest->stride + (offX + glyph->left);
+-
+-	// FIXME: if glyph->left is negative and everything else is 0 (e.g. letter 'j' in Roboto-Regular),
+-	// the result might end up being before the buffer - I'm not sure how to properly handle this.
+-	if(dest_itr < dest->data)
+-		dest_itr = dest->data;
+-
+-	for(y = 0; y < glyph->bitmap.rows; ++y)
++	// Pixel position of the glyph bitmap's top-left corner in the surface.
++	dest_x = offX + glyph->left;
++	dest_y = offY + base - glyph->top;
++	src_x = 0;
++	src_y = 0;
++	copy_w = glyph->bitmap.width;
++	copy_h = glyph->bitmap.rows;
++
++	// Clip the bitmap to the surface instead of clamping the pointer.
++	// Glyphs with a negative left bearing (e.g. 'j' in HarmonyOS Sans SC,
++	// or in Roboto) start left of the pen position, and a glyph may also
++	// run past the right/bottom edge. Clamping dest_itr to dest->data
++	// (the old FIXME) smeared the glyph to the top-left corner of the
++	// surface and overwrote neighbouring pixels.
++	if(dest_x < 0) { src_x = -dest_x; copy_w += dest_x; dest_x = 0; }
++	if(dest_y < 0) { src_y = -dest_y; copy_h += dest_y; dest_y = 0; }
++	if(dest_x + copy_w > dest->width) copy_w = dest->width - dest_x;
++	if(dest_y + copy_h > dest->height) copy_h = dest->height - dest_y;
++	if(copy_w <= 0 || copy_h <= 0)
++		return 0;
++
++	src_itr = glyph->bitmap.buffer + src_y * glyph->bitmap.pitch + src_x;
++	dest_itr = dest->data + dest_y * dest->stride + dest_x;
++
++	for(y = 0; y < (unsigned)copy_h; ++y)
+ 	{
+-		memcpy(dest_itr, src_itr, glyph->bitmap.width);
++		memcpy(dest_itr, src_itr, copy_w);
+ 		src_itr += glyph->bitmap.pitch;
+ 		dest_itr += dest->stride;
+ 	}
+@@ -335,7 +353,7 @@ void twrpTruetype::gr_ttf_calcMaxFontHeight(TrueTypeFont *f) {
+ int twrpTruetype::gr_ttf_render_text(TrueTypeFont *font, GGLSurface *surface, const std::string text, int max_width) {
+ 	TrueTypeFont *f = font;
+ 	TrueTypeCacheEntry *ent;
+-	int bytes_rendered = 0, total_w = 0;
++	int bytes_rendered = 0, total_w = 0, min_left = 0;
+ 	int utf_bytes = 0;
+ 	unsigned int unicode = 0;
+ 	int i, x, diff, char_idx, prev_idx = 0;
+@@ -359,17 +377,25 @@ int twrpTruetype::gr_ttf_render_text(TrueTypeFont *font, GGLSurface *surface, co
+ 		ent = gr_ttf_glyph_cache_get(f, char_idx);
+ 		if(ent)
+ 		{
++			int kern = 0;
+ 			diff = ent->glyph->root.advance.x >> 16;
+ 
+ 			if(FT_HAS_KERNING(f->face) && prev_idx && char_idx)
+ 			{
+ 				FT_Get_Kerning(f->face, prev_idx, char_idx, FT_KERNING_DEFAULT, &delta);
+-				diff += delta.x >> 6;
++				kern = delta.x >> 6;
++				diff += kern;
+ 			}
+ 
+ 			if(max_width != -1 && total_w + diff > max_width)
+ 				break;
+ 
++			// A glyph may start left of its pen position (negative left
++			// bearing, e.g. 'j'). Track the leftmost pixel so the surface
++			// can be widened and the pen shifted instead of clipping it.
++			if(total_w + kern + ent->glyph->left < min_left)
++				min_left = total_w + kern + ent->glyph->left;
++
+ 			total_w += diff;
+ 		}
+ 		prev_idx = char_idx;
+@@ -387,14 +413,19 @@ int twrpTruetype::gr_ttf_render_text(TrueTypeFont *font, GGLSurface *surface, co
+ 
+ 	height = font->max_height;
+ 
+-	data = (uint8_t *)malloc(total_w*height);
+-    memset(data, 0, total_w*height);	x = 0;
++	// Widen the surface and shift the pen right when a glyph overhangs
++	// to the left of x=0, so it is rendered in full instead of clipped.
++	int x_offset = min_left < 0 ? -min_left : 0;
++	int surface_w = total_w + x_offset;
++
++	data = (uint8_t *)malloc(surface_w*height);
++    memset(data, 0, surface_w*height);	x = x_offset;
+ 	prev_idx = 0;
+ 
+ 	surface->version = sizeof(*surface);
+-	surface->width = total_w;
++	surface->width = surface_w;
+ 	surface->height = height;
+-	surface->stride = total_w;
++	surface->stride = surface_w;
+ 	surface->data = (GGLubyte*)data;
+ 	surface->format = GGL_PIXEL_FORMAT_A_8;
+ 
+@@ -444,7 +475,12 @@ void twrpTruetype::gr_ttf_string_cache_truncate(TrueTypeFont *font) {
+ 		StringCacheEntry *truncateEntry = nullptr;
+ 		stringCacheItr = font->string_cache.begin();
+ 		int deleteCtr = 0;
+-		while (stringCacheItr != font->string_cache.end() || deleteCtr == (STRING_CACHE_MAX_ENTRIES - 1)) {
++		// Only trim down to STRING_CACHE_TRUNCATE_ENTRIES instead of
++		// flushing the whole cache: a full flush forces every visible
++		// string to be re-rendered through freetype on the next frame,
++		// which stutters scrolling through long lists (file manager).
++		int entries_to_delete = font->string_cache.size() - STRING_CACHE_TRUNCATE_ENTRIES;
++		while (stringCacheItr != font->string_cache.end() && deleteCtr < entries_to_delete) {
+ 			truncateEntry = stringCacheItr->second;
+ 			gr_ttf_freeStringCache(truncateEntry->key, truncateEntry, nullptr);
+ 			stringCacheItr = font->string_cache.erase(stringCacheItr);

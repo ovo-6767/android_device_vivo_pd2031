@@ -106,7 +106,9 @@ set_security_patch() {
 
 # 从 super 分区直接搜索 build.prop 内容
 # 这是一个 fallback 方法，直接从 raw 分区搜索
-# 但是缺点很明显，会导致开机变慢
+# v2 优化：build.prop 位于 super 内第一个动态分区（system）的开头附近，
+# 先只扫前 512MB（通常 1-2 秒），找不到再全盘扫（回退，保证正确）。
+# 另外 grep 补上 -m 1（注释里一直写着，代码里漏了），找到第一个就停。
 search_in_super() {
     local super_dev="/dev/block/by-name/super"
 
@@ -114,14 +116,23 @@ search_in_super() {
         return 1
     fi
 
-    log_info "Searching security_patch in super partition..."
+    log_info "Searching security_patch in super partition (first 512MB)..."
 
-    # 方法1: 使用 grep -a 直接搜索块设备 (更快)
-	# 参数详细解释
+    # 先扫前 512MB：system 分区的 build.prop 就在 super 开头附近
     # -a: 将二进制文件当作文本处理
     # -o: 只输出匹配部分
     # -m 1: 找到第一个就停止
-    local result=$(grep -a -o "ro.build.version.security_patch=[0-9-]*" "$super_dev" 2>/dev/null | head -1 | cut -d'=' -f2)
+    local result=$(dd if="$super_dev" bs=1M count=512 2>/dev/null | grep -a -m 1 -o "ro.build.version.security_patch=[0-9-]*" 2>/dev/null | head -1 | cut -d'=' -f2)
+
+    if [ -n "$result" ]; then
+        log_info "Found security_patch in super (first 512MB): $result"
+        echo "$result"
+        return 0
+    fi
+
+    # 回退：全盘扫（慢，但保证能找到）
+    log_info "Not found in first 512MB, scanning full super partition..."
+    local result=$(grep -a -m 1 -o "ro.build.version.security_patch=[0-9-]*" "$super_dev" 2>/dev/null | head -1 | cut -d'=' -f2)
 
     if [ -n "$result" ]; then
         log_info "Found security_patch in super: $result"
@@ -149,7 +160,7 @@ search_in_super() {
 
 main() {
     log_info "Starting auto patch level detection..."
-    log_info "Script version: v1"
+    log_info "Script version: v2"
 
     # 先检查 resetprop
     if ! check_resetprop; then
@@ -186,34 +197,37 @@ main() {
 
     # ============================================================
     # 方法2: 尝试映射并挂载动态分区
+    # 注意：lptools/dmctl 在 recovery ramdisk 里不存在，map 必然失败；
+    # 只有映射成功才 sleep 等设备出现，不要无条件 sleep 白白浪费 2 秒
     # ============================================================
     if [ -z "$security_patch" ] && [ -e "/dev/block/by-name/super" ]; then
         log_info "Super partition found, trying dynamic partition mapping..."
 
         # 尝试映射 system (non-A/B) 或 system_a (A/B), 在y73s上只能是前者non-A/B
         for part_name in system system_a; do
-            map_dynamic_partition "$part_name"
-            sleep 1
+            if map_dynamic_partition "$part_name"; then
+                sleep 1
 
-            local dm_dev="/dev/block/mapper/$part_name"
-            if [ -e "$dm_dev" ]; then
-                log_info "Attempting to mount $dm_dev"
-                mount -t ext4 -o ro "$dm_dev" "$mount_point" 2>/dev/null
-                if [ $? -eq 0 ]; then
-                    mounted=1
-                    # System-as-root: build.prop 在 /system/build.prop
-                    # 非 SAR: build.prop 在 /build.prop
-                    for bp in "$mount_point/system/build.prop" "$mount_point/build.prop"; do
-                        if [ -f "$bp" ]; then
-                            security_patch=$(read_prop_from_file "$bp" "ro.build.version.security_patch")
-                            if [ -n "$security_patch" ]; then
-                                log_info "Found from $dm_dev: $security_patch"
-                                break 2
+                local dm_dev="/dev/block/mapper/$part_name"
+                if [ -e "$dm_dev" ]; then
+                    log_info "Attempting to mount $dm_dev"
+                    mount -t ext4 -o ro "$dm_dev" "$mount_point" 2>/dev/null
+                    if [ $? -eq 0 ]; then
+                        mounted=1
+                        # System-as-root: build.prop 在 /system/build.prop
+                        # 非 SAR: build.prop 在 /build.prop
+                        for bp in "$mount_point/system/build.prop" "$mount_point/build.prop"; do
+                            if [ -f "$bp" ]; then
+                                security_patch=$(read_prop_from_file "$bp" "ro.build.version.security_patch")
+                                if [ -n "$security_patch" ]; then
+                                    log_info "Found from $dm_dev: $security_patch"
+                                    break 2
+                                fi
                             fi
-                        fi
-                    done
-                    umount "$mount_point" 2>/dev/null
-                    mounted=0
+                        done
+                        umount "$mount_point" 2>/dev/null
+                        mounted=0
+                    fi
                 fi
             fi
         done
