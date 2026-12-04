@@ -96,10 +96,14 @@ repo init -u https://github.com/minimal-manifest-twrp/platform_manifest_twrp_aos
 repo sync -j$(nproc)   # $(nproc)是最大线程，你也可以改小点比如4,2啥的
 mkdir -p device/vivo
 cd device/vivo
-git clone https://github.com/4accccc/android_device_vivo_pd2031.git k6853v1_64_6360
+git clone https://github.com/ovo-6767/android_device_vivo_pd2031.git k6853v1_64_6360
 cd ../..
 python3 device/vivo/k6853v1_64_6360/patches/apply-patches.sh
 # 一定要执行！不然build出来的twrp无法解密分区！
+# 再装 Fox 主题和鸿蒙字体（v15 的 1080x2400 主题 + 字体都在仓库的 fox-theme/ 里）：
+bash device/vivo/k6853v1_64_6360/fox-theme/apply_theme.sh
+# 这个脚本会把主题解压到 bootable/recovery/gui/theme/，装好字体和 zh_CN/zh_TW，
+# 删掉旧 wqy 字体，并应用补丁 0011。不跑它，编出来的就是原版 hdpi 主题。
 ~~~
 如果patches不能合并，请手动跟着patch文件改源码，很简单。由于vold解密部分修改过多，为了方便，你可以把整个system/vold里面的东西换成[这里面的](https://github.com/4accccc/android_system_vold)。
 ~~~
