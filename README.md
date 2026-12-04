@@ -29,7 +29,6 @@
 
 ## 适用 Recovery
 
-- TeamWin Recovery Project（分支 twrp-12.1）
 - OrangeFox Recovery（分支 fox_12.1，R12.0）
 
 ## 注意！
