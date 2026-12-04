@@ -23,6 +23,14 @@ PRODUCT_COPY_FILES += \
 PRODUCT_COPY_FILES += \
     $(LOCAL_PATH)/recovery/root/system/bin/auto_patchlevel.sh:$(TARGET_COPY_OUT_RECOVERY)/root/system/bin/auto_patchlevel.sh
 
+# vivo反su补丁 (ovo移植) - boot 内核补丁菜单的执行脚本
+# 注意：autopatch_helper 是 ELF 二进制，不能走 PRODUCT_COPY_FILES
+#（构建会报 found ELF prebuilt）；它随 recovery/root/ 整目录拷进
+# ramdisk，执行权限由 init.recovery.mt6853.rc 的 chmod 0755 保证
+#（与 auto_patchlevel.sh 同款做法）。
+PRODUCT_COPY_FILES += \
+    $(LOCAL_PATH)/recovery/root/system/bin/fox_autopatch.sh:$(TARGET_COPY_OUT_RECOVERY)/root/system/bin/fox_autopatch.sh
+
 
 # fstab (标准Android格式，解密需要)
 PRODUCT_COPY_FILES +=     $(LOCAL_PATH)/recovery/root/system/etc/fstab.mt6853:$(TARGET_COPY_OUT_RECOVERY)/root/system/etc/fstab.mt6853

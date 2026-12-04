@@ -35,7 +35,7 @@
 		<resource name="clock" type="fontoverride" filename="HarmonyOS_Sans_SC_Regular.ttf" scale="100"/>
 		<resource name="info" type="fontoverride" filename="HarmonyOS_Sans_SC_Medium.ttf" scale="100"/>
 
-		<resource name="fixed" type="fontoverride" filename="HarmonyOS_Sans_SC_Regular.ttf" scale="100" />
+		<resource name="fixed" type="fontoverride" filename="NotoSansMonoCJKsc-Regular.ttf" scale="100" />
 		<resource name="orangefont" type="fontoverride" filename="HarmonyOS_Sans_SC_Regular.ttf" scale="100"/>
 
         <!-- Partition display names -->

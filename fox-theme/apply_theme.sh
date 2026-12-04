@@ -28,8 +28,10 @@ fi
 echo "== 解压 portrait_1080x2400 主题 =="
 tar -xJf "$FOX/portrait_1080x2400.tar.xz" -C "$THEME_DIR"
 
-echo "== 安装 HarmonyOS Sans SC 字体 =="
+echo "== 安装 HarmonyOS Sans SC 字体 + Noto Sans Mono CJK SC（终端等宽字体） =="
 cp "$FOX/fonts/HarmonyOS_Sans_SC_Regular.ttf" "$FOX/fonts/HarmonyOS_Sans_SC_Medium.ttf" "$FOX/fonts/LICENSE.txt" \
+  "$THEME_DIR/extra-languages/fonts/"
+cp "$FOX/fonts/NotoSansMonoCJKsc-Regular.ttf" \
   "$THEME_DIR/extra-languages/fonts/"
 
 echo "== 安装 zh_CN / zh_TW（鸿蒙字体版） =="
